@@ -11,7 +11,7 @@ private nonisolated final class NBTWriter {
     private var data = Data()
 
     func writeRoot(_ object: NBTObject) throws -> Data {
-        guard case .compound = object.root else {
+        guard case .compound = object.data else {
             throw NBTError.notCompoundRoot
         }
 
@@ -20,13 +20,13 @@ private nonisolated final class NBTWriter {
         // Reserved display name: "<Root>" means the encoded root name is empty.
         try writeString(object.name == "<Root>" ? "" : object.name)
 
-        try writePayload(object.root)
+        try writePayload(object)
 
         return data
     }
 
-    private func writePayload(_ nbt: NBT) throws {
-        switch nbt {
+    private func writePayload(_ object: NBTObject) throws {
+        switch object.data {
         case .byte(let value):
             write(value)
 
@@ -54,11 +54,11 @@ private nonisolated final class NBTWriter {
         case .string(let value):
             try writeString(value)
 
-        case .list(let type, let elements):
-            try writeList(type: type, elements: elements)
+        case .list:
+            try writeList(object)
 
-        case .compound(let compound):
-            try writeCompound(compound)
+        case .compound:
+            try writeCompound(object)
 
         case .intArray(let values):
             try writeLength(values.count)
@@ -74,64 +74,36 @@ private nonisolated final class NBTWriter {
         }
     }
 
-    private func writeList(type: NBTType, elements: [NBT]) throws {
+    private func writeList(_ object: NBTObject) throws {
+        guard case .list(let type, let elements) = object.data else { return }
         try writeType(type)
         try writeLength(elements.count)
 
         for element in elements {
-            let actualType = try tagType(of: element)
+            let actualType = element.type
 
             guard actualType == type else {
                 throw NBTEncodingError.listElementTypeMismatch(expected: type, actual: actualType)
             }
 
-            try writePayload(element)
+            try writePayload(NBTObject(name: "", data: element))
         }
     }
 
-    private func writeCompound(_ compound: [String: NBT]) throws {
+    private func writeCompound(_ object: NBTObject) throws {
+        guard case .compound(let compound) = object.data else { return }
+
         for key in compound.keys.sorted() {
             guard let value = compound[key] else {
                 continue
             }
 
-            let type = try tagType(of: value)
-
-            try writeType(type)
+            try writeType(value.type)
             try writeString(key)
-            try writePayload(value)
+            try writePayload(NBTObject(name: key, data: value))
         }
 
         try writeType(.end)
-    }
-
-    private func tagType(of nbt: NBT) throws -> NBTType {
-        switch nbt {
-        case .byte:
-            return .byte
-        case .short:
-            return .short
-        case .int:
-            return .int
-        case .long:
-            return .long
-        case .float:
-            return .float
-        case .double:
-            return .double
-        case .byteArray:
-            return .byteArray
-        case .string:
-            return .string
-        case .list:
-            return .list
-        case .compound:
-            return .compound
-        case .intArray:
-            return .intArray
-        case .longArray:
-            return .longArray
-        }
     }
 
     private func writeType(_ type: NBTType) throws {

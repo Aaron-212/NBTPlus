@@ -1,9 +1,78 @@
-struct NBTObject: Equatable, Hashable, Sendable {
+nonisolated struct NBTObject: Equatable, Hashable, Identifiable, Sendable {
+    let path: String
     let name: String
-    let root: NBT
+    let data: NBT
+
+    init(name: String, data: NBT, path: String? = nil) {
+        self.path = path ?? name
+        self.name = name
+        self.data = data
+    }
+
+    var id: String { path }
+
+    var children: [NBTObject]? {
+        switch data {
+        case .compound(let values):
+            let mapped = values.keys.sorted().compactMap { key in
+                values[key].map {
+                    NBTObject(name: key, data: $0, path: "\(path).\(key)")
+                }
+            }
+            return mapped.isEmpty ? nil : mapped
+
+        case .list(_, let elements):
+            let mapped = elements.enumerated().map { index, element in
+                NBTObject(name: "[\(index)]", data: element, path: "\(path)[\(index)]")
+            }
+            return mapped.isEmpty ? nil : mapped
+
+        case .byteArray(let elements):
+            let mapped = elements.enumerated().map { index, element in
+                NBTObject(name: "[\(index)]", data: .byte(element), path: "\(path)[\(index)]")
+            }
+            return mapped.isEmpty ? nil : mapped
+
+        case .intArray(let elements):
+            let mapped = elements.enumerated().map { index, element in
+                NBTObject(name: "[\(index)]", data: .int(element), path: "\(path)[\(index)]")
+            }
+            return mapped.isEmpty ? nil : mapped
+
+        case .longArray(let elements):
+            let mapped = elements.enumerated().map { index, element in
+                NBTObject(name: "[\(index)]", data: .long(element), path: "\(path)[\(index)]")
+            }
+            return mapped.isEmpty ? nil : mapped
+
+        default:
+            return nil
+        }
+    }
+
+    var stringValue: String {
+        switch data {
+        case .compound, .list, .byteArray, .intArray, .longArray:
+            return ""
+        case .byte(let value):
+            return "\(value)"
+        case .short(let value):
+            return "\(value)"
+        case .int(let value):
+            return "\(value)"
+        case .long(let value):
+            return "\(value)"
+        case .float(let value):
+            return "\(value)"
+        case .double(let value):
+            return "\(value)"
+        case .string(let value):
+            return value
+        }
+    }
 }
 
-enum NBTType: UInt8, Sendable {
+nonisolated enum NBTType: UInt8, Sendable {
     var typeString: String {
         switch self {
         case .end:
@@ -27,7 +96,7 @@ enum NBTType: UInt8, Sendable {
         case .list:
             "List"
         case .compound:
-            "Compoung"
+            "Compound"
         case .intArray:
             "IntArray"
         case .longArray:
@@ -50,7 +119,36 @@ enum NBTType: UInt8, Sendable {
     case longArray = 0xC
 }
 
-enum NBT: Equatable, Hashable, Sendable {
+nonisolated enum NBT: Equatable, Hashable, Sendable {
+    var type: NBTType {
+        switch self {
+        case .byte:
+            .byte
+        case .short:
+            .short
+        case .int:
+            .int
+        case .long:
+            .long
+        case .float:
+            .float
+        case .double:
+            .double
+        case .byteArray:
+            .byteArray
+        case .string:
+            .string
+        case .list:
+            .list
+        case .compound:
+            .compound
+        case .intArray:
+            .intArray
+        case .longArray:
+            .longArray
+        }
+    }
+
     var typeString: String {
         switch self {
         case .byte:

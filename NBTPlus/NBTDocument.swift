@@ -9,7 +9,7 @@ nonisolated struct NBTDocument: FileDocument {
     }
 
     init() {
-        self.object = NBTObject(name: "<Root>", root: .compound([:]))
+        self.object = NBTObject(name: "<Root>", data: .compound([:]))
     }
 
     static let readableContentTypes = [

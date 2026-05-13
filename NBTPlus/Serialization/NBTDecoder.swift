@@ -22,40 +22,37 @@ private nonisolated final class NBTReader {
             throw NBTError.notCompoundRoot
         }
         let rootName = try readString()
-
-        return NBTObject(
-            name: rootName.isEmpty ? "<Root>" : rootName, root: try readPayload(for: rootType)
-        )
+        return try readPayload(name: rootName.isEmpty ? "<Root>" : rootName, for: rootType)
     }
 
-    private func readPayload(for type: NBTType) throws -> NBT {
+    private func readPayload(name: String, for type: NBTType) throws -> NBTObject {
         switch type {
         case .end:
             throw NBTError.unexpectedEOF
         case .byte:
-            return .byte(try read())
+            return NBTObject(name: name, data: .byte(try read()))
         case .short:
-            return .short(try read())
+            return NBTObject(name: name, data: .short(try read()))
         case .int:
-            return .int(try read())
+            return NBTObject(name: name, data: .int(try read()))
         case .long:
-            return .long(try read())
+            return NBTObject(name: name, data: .long(try read()))
         case .float:
-            return .float(Float32(bitPattern: try read()))
+            return NBTObject(name: name, data: .float(Float32(bitPattern: try read())))
         case .double:
-            return .double(Float64(bitPattern: try read()))
+            return NBTObject(name: name, data: .double(Float64(bitPattern: try read())))
         case .byteArray:
-            return .byteArray(try readArray(UInt8.self, count: readLength()))
+            return NBTObject(name: name, data: .byteArray(try readArray(UInt8.self, count: readLength())))
         case .string:
-            return .string(try readString())
+            return NBTObject(name: name, data: .string(try readString()))
         case .list:
-            return try readList()
+            return try readList(name: name)
         case .compound:
-            return try readCompound()
+            return try readCompound(name: name)
         case .intArray:
-            return .intArray(try readArray(Int32.self, count: readLength()))
+            return NBTObject(name: name, data: .intArray(try readArray(Int32.self, count: readLength())))
         case .longArray:
-            return .longArray(try readArray(Int64.self, count: readLength()))
+            return NBTObject(name: name, data: .longArray(try readArray(Int64.self, count: readLength())))
         }
     }
 
@@ -93,24 +90,27 @@ private nonisolated final class NBTReader {
         return string
     }
 
-    private func readList() throws -> NBT {
+    private func readList(name: String) throws -> NBTObject {
         let elementType = try readType()
         let length = try readLength()
-        let elements = try (0..<length).map { _ in try readPayload(for: elementType) }
-        return .list(type: elementType, elements: elements)
+        let elements = try (0..<length).map { _ in
+            try readPayload(name: "", for: elementType).data
+        }
+        return NBTObject(name: name, data: .list(type: elementType, elements: elements))
     }
 
-    private func readCompound() throws -> NBT {
+    private func readCompound(name: String) throws -> NBTObject {
         var compound: [String: NBT] = [:]
 
         while true {
             let nextType = try readType()
             if nextType == .end { break }
 
-            compound[try readString()] = try readPayload(for: nextType)
+            let childName = try readString()
+            compound[childName] = try readPayload(name: childName, for: nextType).data
         }
 
-        return .compound(compound)
+        return NBTObject(name: name, data: .compound(compound))
     }
 
     private func readArray<T: FixedWidthInteger>(_: T.Type, count: Int) throws -> [T] {
