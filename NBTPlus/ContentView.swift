@@ -19,7 +19,6 @@ struct ContentView: View {
                 HexView(data: document.data)
                     .inspectorColumnWidth(min: 360, ideal: 360, max: 640)
             }
-
     }
 }
 

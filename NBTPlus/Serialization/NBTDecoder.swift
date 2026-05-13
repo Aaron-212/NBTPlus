@@ -24,7 +24,8 @@ private nonisolated final class NBTReader {
         let rootName = try readString()
 
         return NBTObject(
-            name: rootName.isEmpty ? "<Root>" : rootName, root: try readPayload(for: rootType))
+            name: rootName.isEmpty ? "<Root>" : rootName, root: try readPayload(for: rootType)
+        )
     }
 
     private func readPayload(for type: NBTType) throws -> NBT {
