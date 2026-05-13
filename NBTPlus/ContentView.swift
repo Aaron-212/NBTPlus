@@ -6,8 +6,8 @@ struct ContentView: View {
 
     var body: some View {
         TableView(decoded: $document.object)
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
+            .toolbar(id: "main") {
+                ToolbarItem(id: "toggleinspector", placement: .primaryAction) {
                     Button {
                         isInspectorPresented.toggle()
                     } label: {

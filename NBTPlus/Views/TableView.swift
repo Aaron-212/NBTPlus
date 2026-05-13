@@ -63,6 +63,7 @@ struct NBTNode: Identifiable {
 
 struct TableView: View {
     @Binding var decoded: NBTObject
+    @State private var searchText = ""
     @State private var selectedNodeIDs = Set<NBTNode.ID>()
     @State private var expandedNodeIDs = Set<NBTNode.ID>()
 
@@ -74,9 +75,8 @@ struct TableView: View {
         Table(rootNodes, children: \.children, selection: $selectedNodeIDs) {
             TableColumn("Name") { node in
                 Text(node.name)
-                    .fontWeight(.medium)
             }
-            .width(ideal: 180)
+            .width(min: 180, ideal: 180)
 
             TableColumn("Type") { node in
                 Text(node.data.typeString)
@@ -90,15 +90,20 @@ struct TableView: View {
                     .textSelection(.enabled)
                     .monospacedDigit()
             }
-            .width(ideal: 320)
+            .width(min: 180, ideal: 320)
         }
-        .toolbar {
-            ToolbarItemGroup(placement: .automatic) {
+        .searchable(text: $searchText, prompt: "Search in NBT")
+        .toolbar(id: "editingtools") {
+            ToolbarItem(id: "addkey", placement: .principal) {
                 Button {
 
                 } label: {
                     Label("Add Key", systemImage: "plus")
                 }
+
+            }
+
+            ToolbarItem(id: "removekey", placement: .principal) {
                 Button {
 
                 } label: {
