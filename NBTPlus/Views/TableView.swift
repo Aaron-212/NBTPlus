@@ -15,7 +15,7 @@ struct TableView: View {
             .width(min: 180, ideal: 180)
 
             TableColumn("Type") { object in
-                Text(object.data.typeString)
+                Text(object.typeString)
                     .foregroundStyle(.secondary)
                     .font(.system(.body, design: .monospaced))
             }

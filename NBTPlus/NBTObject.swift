@@ -1,52 +1,33 @@
 nonisolated struct NBTObject: Equatable, Hashable, Identifiable, Sendable {
     let path: String
     let name: String
-    let data: NBT
+    let data: NBTValue
+    let children: [NBTObject]?
 
-    init(name: String, data: NBT, path: String? = nil) {
-        self.path = path ?? name
+    init(name: String, data: NBTValue, path: String? = nil, children: [NBTObject]? = nil) {
+        let resolvedPath = path ?? name
+        self.path = resolvedPath
         self.name = name
         self.data = data
+        self.children = children?.isEmpty == true
+            ? nil
+            : children?.map { $0.reparented(under: resolvedPath, separator: data.childPathSeparator) }
     }
 
     var id: String { path }
 
-    var children: [NBTObject]? {
+    var typeString: String {
         switch data {
-        case .compound(let values):
-            let mapped = values.keys.sorted().compactMap { key in
-                values[key].map {
-                    NBTObject(name: key, data: $0, path: "\(path).\(key)")
-                }
-            }
-            return mapped.isEmpty ? nil : mapped
-
-        case .list(_, let elements):
-            let mapped = elements.enumerated().map { index, element in
-                NBTObject(name: "[\(index)]", data: element, path: "\(path)[\(index)]")
-            }
-            return mapped.isEmpty ? nil : mapped
-
-        case .byteArray(let elements):
-            let mapped = elements.enumerated().map { index, element in
-                NBTObject(name: "[\(index)]", data: .byte(element), path: "\(path)[\(index)]")
-            }
-            return mapped.isEmpty ? nil : mapped
-
-        case .intArray(let elements):
-            let mapped = elements.enumerated().map { index, element in
-                NBTObject(name: "[\(index)]", data: .int(element), path: "\(path)[\(index)]")
-            }
-            return mapped.isEmpty ? nil : mapped
-
-        case .longArray(let elements):
-            let mapped = elements.enumerated().map { index, element in
-                NBTObject(name: "[\(index)]", data: .long(element), path: "\(path)[\(index)]")
-            }
-            return mapped.isEmpty ? nil : mapped
-
+        case .byteArray:
+            return "ByteArray[\(children?.count ?? 0)]"
+        case .list(let type):
+            return "List<\(type.typeString)>[\(children?.count ?? 0)]"
+        case .intArray:
+            return "IntArray[\(children?.count ?? 0)]"
+        case .longArray:
+            return "LongArray[\(children?.count ?? 0)]"
         default:
-            return nil
+            return data.typeString
         }
     }
 
@@ -70,9 +51,18 @@ nonisolated struct NBTObject: Equatable, Hashable, Identifiable, Sendable {
             return value
         }
     }
+
+    private func reparented(under parentPath: String, separator: String) -> NBTObject {
+        return NBTObject(
+            name: name,
+            data: data,
+            path: "\(parentPath)\(separator)\(name)",
+            children: children
+        )
+    }
 }
 
-nonisolated enum NBTType: UInt8, Sendable {
+nonisolated enum NBTTag: UInt8, Sendable {
     var typeString: String {
         switch self {
         case .end:
@@ -119,8 +109,17 @@ nonisolated enum NBTType: UInt8, Sendable {
     case longArray = 0xC
 }
 
-nonisolated enum NBT: Equatable, Hashable, Sendable {
-    var type: NBTType {
+nonisolated enum NBTValue: Equatable, Hashable, Sendable {
+    fileprivate var childPathSeparator: String {
+        switch self {
+        case .compound:
+            "."
+        default:
+            ""
+        }
+    }
+
+    var type: NBTTag {
         switch self {
         case .byte:
             .byte
@@ -163,18 +162,18 @@ nonisolated enum NBT: Equatable, Hashable, Sendable {
             "Float"
         case .double:
             "Double"
-        case .byteArray(let elements):
-            "ByteArray[\(elements.count)]"
+        case .byteArray:
+            "ByteArray"
         case .string:
             "String"
-        case .list(let type, let elements):
-            "List<\(type.typeString)>[\(elements.count)]"
+        case .list(let type):
+            "List<\(type.typeString)>"
         case .compound:
             "Compound"
-        case .intArray(let elements):
-            "IntArray[\(elements.count)]"
-        case .longArray(let elements):
-            "LongArray[\(elements.count)]"
+        case .intArray:
+            "IntArray"
+        case .longArray:
+            "LongArray"
         }
     }
 
@@ -184,10 +183,10 @@ nonisolated enum NBT: Equatable, Hashable, Sendable {
     case long(Int64)
     case float(Float32)
     case double(Float64)
-    case byteArray([UInt8])
+    case byteArray
     case string(String)
-    case list(type: NBTType, elements: [NBT])
-    case compound([String: NBT])
-    case intArray([Int32])
-    case longArray([Int64])
+    case list(type: NBTTag)
+    case compound
+    case intArray
+    case longArray
 }

@@ -3,7 +3,7 @@ import Foundation
 enum NBTEncodingError: Error {
     case stringTooLong(Int)
     case collectionTooLong(Int)
-    case listElementTypeMismatch(expected: NBTType, actual: NBTType)
+    case listElementTypeMismatch(expected: NBTTag, actual: NBTTag)
     case endTagHasNoPayload
 }
 
@@ -45,9 +45,9 @@ private nonisolated final class NBTWriter {
         case .double(let value):
             write(value.bitPattern)
 
-        case .byteArray(let values):
-            try writeLength(values.count)
-            for value in values {
+        case .byteArray:
+            try writeArrayElements(object, expectedType: .byte) { element in
+                guard case .byte(let value) = element.data else { return }
                 write(value)
             }
 
@@ -60,53 +60,72 @@ private nonisolated final class NBTWriter {
         case .compound:
             try writeCompound(object)
 
-        case .intArray(let values):
-            try writeLength(values.count)
-            for value in values {
+        case .intArray:
+            try writeArrayElements(object, expectedType: .int) { element in
+                guard case .int(let value) = element.data else { return }
                 write(value)
             }
 
-        case .longArray(let values):
-            try writeLength(values.count)
-            for value in values {
+        case .longArray:
+            try writeArrayElements(object, expectedType: .long) { element in
+                guard case .long(let value) = element.data else { return }
                 write(value)
             }
         }
     }
 
     private func writeList(_ object: NBTObject) throws {
-        guard case .list(let type, let elements) = object.data else { return }
+        guard case .list(let type) = object.data else { return }
+        let elements = object.children ?? []
+
         try writeType(type)
         try writeLength(elements.count)
 
         for element in elements {
-            let actualType = element.type
+            let actualType = element.data.type
 
             guard actualType == type else {
                 throw NBTEncodingError.listElementTypeMismatch(expected: type, actual: actualType)
             }
 
-            try writePayload(NBTObject(name: "", data: element))
+            try writePayload(element)
         }
     }
 
     private func writeCompound(_ object: NBTObject) throws {
-        guard case .compound(let compound) = object.data else { return }
+        guard case .compound = object.data else { return }
 
-        for key in compound.keys.sorted() {
-            guard let value = compound[key] else {
-                continue
-            }
+        for child in (object.children ?? []).sorted(by: { $0.name < $1.name }) {
+            let value = child.data
 
             try writeType(value.type)
-            try writeString(key)
-            try writePayload(NBTObject(name: key, data: value))
+            try writeString(child.name)
+            try writePayload(child)
         }
 
         try writeType(.end)
     }
 
-    private func writeType(_ type: NBTType) throws {
+    private func writeArrayElements(
+        _ object: NBTObject,
+        expectedType: NBTTag,
+        writeElement: (NBTObject) -> Void
+    ) throws {
+        let elements = object.children ?? []
+        try writeLength(elements.count)
+
+        for element in elements {
+            let actualType = element.data.type
+
+            guard actualType == expectedType else {
+                throw NBTEncodingError.listElementTypeMismatch(expected: expectedType, actual: actualType)
+            }
+
+            writeElement(element)
+        }
+    }
+
+    private func writeType(_ type: NBTTag) throws {
         write(type.rawValue)
     }
 

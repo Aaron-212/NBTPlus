@@ -25,7 +25,7 @@ private nonisolated final class NBTReader {
         return try readPayload(name: rootName.isEmpty ? "<Root>" : rootName, for: rootType)
     }
 
-    private func readPayload(name: String, for type: NBTType) throws -> NBTObject {
+    private func readPayload(name: String, for type: NBTTag) throws -> NBTObject {
         switch type {
         case .end:
             throw NBTError.unexpectedEOF
@@ -42,7 +42,7 @@ private nonisolated final class NBTReader {
         case .double:
             return NBTObject(name: name, data: .double(Float64(bitPattern: try read())))
         case .byteArray:
-            return NBTObject(name: name, data: .byteArray(try readArray(UInt8.self, count: readLength())))
+            return try readByteArray(name: name)
         case .string:
             return NBTObject(name: name, data: .string(try readString()))
         case .list:
@@ -50,9 +50,9 @@ private nonisolated final class NBTReader {
         case .compound:
             return try readCompound(name: name)
         case .intArray:
-            return NBTObject(name: name, data: .intArray(try readArray(Int32.self, count: readLength())))
+            return try readIntArray(name: name)
         case .longArray:
-            return NBTObject(name: name, data: .longArray(try readArray(Int64.self, count: readLength())))
+            return try readLongArray(name: name)
         }
     }
 
@@ -68,9 +68,9 @@ private nonisolated final class NBTReader {
         return T(truncatingIfNeeded: value)
     }
 
-    private func readType() throws -> NBTType {
+    private func readType() throws -> NBTTag {
         let elementTypeID: UInt8 = try read()
-        guard let type = NBTType(rawValue: elementTypeID) else {
+        guard let type = NBTTag(rawValue: elementTypeID) else {
             throw NBTError.unknownTagID(elementTypeID)
         }
         return type
@@ -93,28 +93,51 @@ private nonisolated final class NBTReader {
     private func readList(name: String) throws -> NBTObject {
         let elementType = try readType()
         let length = try readLength()
-        let elements = try (0..<length).map { _ in
-            try readPayload(name: "", for: elementType).data
+        let children = try (0..<length).map { index in
+            try readPayload(name: "[\(index)]", for: elementType)
         }
-        return NBTObject(name: name, data: .list(type: elementType, elements: elements))
+        return NBTObject(name: name, data: .list(type: elementType), children: children)
     }
 
     private func readCompound(name: String) throws -> NBTObject {
-        var compound: [String: NBT] = [:]
+        var children: [NBTObject] = []
 
         while true {
             let nextType = try readType()
             if nextType == .end { break }
 
             let childName = try readString()
-            compound[childName] = try readPayload(name: childName, for: nextType).data
+            children.append(try readPayload(name: childName, for: nextType))
         }
 
-        return NBTObject(name: name, data: .compound(compound))
+        return NBTObject(name: name, data: .compound, children: children)
     }
 
-    private func readArray<T: FixedWidthInteger>(_: T.Type, count: Int) throws -> [T] {
-        try (0..<count).map { _ in try read() }
+    private func readByteArray(name: String) throws -> NBTObject {
+        let length = try readLength()
+        let children = try (0..<length).map { index in
+            let value: UInt8 = try read()
+            return NBTObject(name: "[\(index)]", data: .byte(value))
+        }
+        return NBTObject(name: name, data: .byteArray, children: children)
+    }
+
+    private func readIntArray(name: String) throws -> NBTObject {
+        let length = try readLength()
+        let children = try (0..<length).map { index in
+            let value: Int32 = try read()
+            return NBTObject(name: "[\(index)]", data: .int(value))
+        }
+        return NBTObject(name: name, data: .intArray, children: children)
+    }
+
+    private func readLongArray(name: String) throws -> NBTObject {
+        let length = try readLength()
+        let children = try (0..<length).map { index in
+            let value: Int64 = try read()
+            return NBTObject(name: "[\(index)]", data: .long(value))
+        }
+        return NBTObject(name: name, data: .longArray, children: children)
     }
 
     private func readLength() throws -> Int {
