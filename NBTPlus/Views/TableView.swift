@@ -3,7 +3,7 @@ import SwiftUI
 struct TableView: View {
     @Binding var decoded: NBTObject
     @State private var searchText = ""
-    @State private var selectedObjectIDs = Set<NBTObject.ID>()
+    @Binding var selectedObjectIDs: Set<NBTObject.ID>
 
     var body: some View {
         let rootNodes = [decoded]
@@ -28,24 +28,6 @@ struct TableView: View {
             }
             .width(min: 180, ideal: 320)
         }
-        .searchable(text: $searchText, prompt: "Search in NBT")
-        .toolbar(id: "editingtools") {
-            ToolbarItem(id: "addkey", placement: .principal) {
-                Button {
-
-                } label: {
-                    Label("Add Key", systemImage: "plus")
-                }
-
-            }
-
-            ToolbarItem(id: "removekey", placement: .principal) {
-                Button {
-
-                } label: {
-                    Label("Remove Key", systemImage: "minus")
-                }
-            }
-        }
+        .searchable(text: $searchText, placement: .toolbarPrincipal, prompt: "Search in NBT")
     }
 }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct HexView: View {
+struct NBTHexInspectorView: View {
     let data: Data?
 
     var body: some View {

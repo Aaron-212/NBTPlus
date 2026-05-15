@@ -2,6 +2,7 @@
   "sourceLanguage" : "en",
   "strings" : {
     "Add Key" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -10,6 +11,9 @@
           }
         }
       }
+    },
+    "Children Count" : {
+
     },
     "Error encoding NBT to binary" : {
       "localizations" : {
@@ -21,6 +25,9 @@
         }
       }
     },
+    "Identity" : {
+
+    },
     "Name" : {
       "localizations" : {
         "zh-Hans" : {
@@ -31,7 +38,21 @@
         }
       }
     },
+    "No Selection" : {
+
+    },
+    "Path" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "路径"
+          }
+        }
+      }
+    },
     "Remove Key" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -47,6 +68,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在NBT中搜索"
+          }
+        }
+      }
+    },
+    "Select an NBT value to inspect it." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择一个NBT来检视"
           }
         }
       }

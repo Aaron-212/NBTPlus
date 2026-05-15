@@ -1,20 +1,40 @@
-nonisolated struct NBTObject: Equatable, Hashable, Identifiable, Sendable {
-    let path: String
-    let name: String
-    let data: NBTValue
-    let children: [NBTObject]?
+import Foundation
 
-    init(name: String, data: NBTValue, path: String? = nil, children: [NBTObject]? = nil) {
+nonisolated struct NBTObject: Equatable, Hashable, Identifiable, Sendable {
+    let id: UUID
+    private(set) var path: String
+    var name: String {
+        didSet {
+            updatePathAfterNameChange(from: oldValue)
+        }
+    }
+    var data: NBTValue {
+        didSet {
+            reparentChildren()
+        }
+    }
+    var children: [NBTObject]? {
+        get { storedChildren }
+        set { storedChildren = normalizedChildren(newValue) }
+    }
+
+    private var storedChildren: [NBTObject]?
+
+    init(
+        id: UUID = UUID(),
+        name: String,
+        data: NBTValue,
+        path: String? = nil,
+        children: [NBTObject]? = nil
+    ) {
         let resolvedPath = path ?? name
+        self.id = id
         self.path = resolvedPath
         self.name = name
         self.data = data
-        self.children = children?.isEmpty == true
-            ? nil
-            : children?.map { $0.reparented(under: resolvedPath, separator: data.childPathSeparator) }
+        self.storedChildren = nil
+        self.children = children
     }
-
-    var id: String { path }
 
     var typeString: String {
         switch data {
@@ -52,13 +72,64 @@ nonisolated struct NBTObject: Equatable, Hashable, Identifiable, Sendable {
         }
     }
 
+    func object(id: NBTObject.ID) -> NBTObject? {
+        if self.id == id {
+            return self
+        }
+
+        return children?.lazy.compactMap { $0.object(id: id) }.first
+    }
+
+    @discardableResult
+    mutating func replaceObject(id: NBTObject.ID, with replacement: NBTObject) -> Bool {
+        if self.id == id {
+            self = replacement
+            return true
+        }
+
+        guard var children else {
+            return false
+        }
+
+        for index in children.indices {
+            if children[index].replaceObject(id: id, with: replacement) {
+                self.children = children
+                reparentChildren()
+                return true
+            }
+        }
+
+        return false
+    }
+
     private func reparented(under parentPath: String, separator: String) -> NBTObject {
         return NBTObject(
+            id: id,
             name: name,
             data: data,
             path: "\(parentPath)\(separator)\(name)",
             children: children
         )
+    }
+
+    private mutating func updatePathAfterNameChange(from oldName: String) {
+        if path.hasSuffix(oldName) {
+            path = "\(path.dropLast(oldName.count))\(name)"
+        } else {
+            path = name
+        }
+
+        reparentChildren()
+    }
+
+    private mutating func reparentChildren() {
+        storedChildren = normalizedChildren(storedChildren)
+    }
+
+    private func normalizedChildren(_ children: [NBTObject]?) -> [NBTObject]? {
+        children?.isEmpty == true
+            ? nil
+            : children?.map { $0.reparented(under: path, separator: data.childPathSeparator) }
     }
 }
 
