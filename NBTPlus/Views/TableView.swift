@@ -22,9 +22,18 @@ struct TableView: View {
             .width(min: 80, ideal: 80, max: 160)
 
             TableColumn("Value") { object in
-                Text(object.stringValue)
-                    .textSelection(.enabled)
-                    .monospacedDigit()
+                switch object.data.type {
+                case .byte, .float, .double, .short, .int, .long:
+                    Text(object.stringValue)
+                        .textSelection(.enabled)
+                        .monospacedDigit()
+                        .multilineTextAlignment(.trailing)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                default:
+                    Text(object.stringValue)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
             .width(min: 180, ideal: 320)
         }
